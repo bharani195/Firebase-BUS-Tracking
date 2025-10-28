@@ -1,0 +1,190 @@
+/**
+ * @file Firebase Security Rules for Smart College Bus Tracking System
+ *
+ * Core Philosophy:
+ * This ruleset enforces a combination of ownership-based and role-based access control.
+ * User profiles are secured via path-based ownership, while admin privileges are determined by
+ * document existence in a dedicated roles collection. Data is structurally segregated to
+ * ensure clear security boundaries.
+ *
+ * Data Structure:
+ * - /roles_admin/{adminId}: Documents indicate admin status.
+ * - /users/{userId}/student_profile: Student profile data, owned by the user.
+ * - /users/{userId}/driver_profile: Driver profile data, owned by the user.
+ * - /buses/{busId}: Bus information, publicly readable but write-protected.
+ * - /buses/{busId}/locations/{locationId}: Bus location data, publicly readable but write-protected.
+ * - /routes/{routeId}: Route information, publicly readable but write-protected.
+ * - /routes/{routeId}/stops/{stopId}: Stop information for a route, publicly readable but write-protected.
+ * - /alerts/{alertId}: Alerts created by drivers, publicly readable but write-protected.
+ *
+ * Key Security Decisions:
+ * - Admin status is determined by the presence of a document in `/roles_admin/{adminId}`.
+ * - User listing is generally disallowed unless explicitly required and secured.
+ * - Default security posture for ambiguous relationships is strict, owner-only access.
+ *
+ * Denormalization for Authorization:
+ * - The presence of a document in `/roles_admin/{adminId}` serves as a denormalized admin role indicator.
+ *
+ * Structural Segregation:
+ * - User profile data is segregated under `/users/{userId}` to enforce strict ownership.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Checks if the request is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the authenticated user's ID matches the provided user ID.
+     */
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks if the authenticated user is an existing owner.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Checks if the user has admin privileges by verifying the existence of their ID in the roles_admin collection.
+     */
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+
+    /**
+     * @description Rules for the /roles_admin/{adminId} collection.
+     * @path /roles_admin/{adminId}
+     * @allow (create) An admin can create a new admin role document if the authenticated user's ID matches the document ID and they are an admin.
+     * @deny (create) A non-admin user cannot create an admin role document.
+     * @allow (get) Any authenticated user can get an admin role document.
+     * @deny (get) An unauthenticated user cannot get an admin role document.
+     * @principle Enforces role-based access control for admin privileges.
+     */
+    match /roles_admin/{adminId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn() && isAdmin() && request.auth.uid == adminId;
+      allow update: if false;
+      allow delete: if isSignedIn() && isAdmin();
+    }
+
+    /**
+     * @description Rules for the /users/{userId}/student_profile collection.
+     * @path /users/{userId}/student_profile
+     * @allow (create) A user can create their own student profile if the authenticated user's ID matches the user ID.
+     * @deny (create) A user cannot create a student profile for another user.
+     * @allow (get) A user can get their own student profile if the authenticated user's ID matches the user ID.
+     * @deny (get) A user cannot get another user's student profile.
+     * @principle Enforces document ownership for student profiles.
+     */
+    match /users/{userId}/student_profile {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+     /**
+      * @description Rules for the /users/{userId}/driver_profile collection.
+      * @path /users/{userId}/driver_profile
+      * @allow (create) A user can create their own driver profile if the authenticated user's ID matches the user ID.
+      * @deny (create) A user cannot create a driver profile for another user.
+      * @allow (get) A user can get their own driver profile if the authenticated user's ID matches the user ID.
+      * @deny (get) A user cannot get another user's driver profile.
+      * @principle Enforces document ownership for driver profiles.
+      */
+    match /users/{userId}/driver_profile {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Rules for the /buses/{busId} collection.
+     * @path /buses/{busId}
+     * @allow (get) Any user can read bus information.
+     * @deny (create) Only an admin can create a bus.
+     * @deny (update) Only an admin can update a bus.
+     * @principle Allows public read access but restricts write access to admins.
+     */
+    match /buses/{busId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && isAdmin();
+      allow update: if isSignedIn() && isAdmin() && resource != null;
+      allow delete: if isSignedIn() && isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Rules for the /buses/{busId}/locations/{locationId} collection.
+     * @path /buses/{busId}/locations/{locationId}
+     * @allow (get) Any user can read bus location information.
+     * @deny (create) Only an admin can create a bus location.
+     * @principle Allows public read access but restricts write access to admins.
+     */
+    match /buses/{busId}/locations/{locationId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && isAdmin();
+      allow update: if isSignedIn() && isAdmin() && resource != null;
+      allow delete: if isSignedIn() && isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Rules for the /routes/{routeId} collection.
+     * @path /routes/{routeId}
+     * @allow (get) Any user can read route information.
+     * @deny (create) Only an admin can create a route.
+     * @principle Allows public read access but restricts write access to admins.
+     */
+    match /routes/{routeId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && isAdmin();
+      allow update: if isSignedIn() && isAdmin() && resource != null;
+      allow delete: if isSignedIn() && isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Rules for the /routes/{routeId}/stops/{stopId} collection.
+     * @path /routes/{routeId}/stops/{stopId}
+     * @allow (get) Any user can read stop information.
+     * @deny (create) Only an admin can create a stop.
+     * @principle Allows public read access but restricts write access to admins.
+     */
+    match /routes/{routeId}/stops/{stopId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && isAdmin();
+      allow update: if isSignedIn() && isAdmin() && resource != null;
+      allow delete: if isSignedIn() && isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Rules for the /alerts/{alertId} collection.
+     * @path /alerts/{alertId}
+     * @allow (get) Any user can read alert information.
+     * @allow (create) Only the driver can create an alert.
+     * @principle Allows public read access but restricts write access to the creator (driver).
+     */
+    match /alerts/{alertId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && request.resource.data.driverId == request.auth.uid;
+      allow update: if isSignedIn() && isAdmin() && resource != null;
+      allow delete: if isSignedIn() && isAdmin() && resource != null;
+    }
+  }
+}

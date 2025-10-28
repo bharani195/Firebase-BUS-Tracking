@@ -1,0 +1,285 @@
+
+{
+  "entities": {
+    "Admin": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Admin",
+      "type": "object",
+      "description": "Represents an administrator user in the system.",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Unique identifier for the Admin entity, matches Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the administrator.",
+          "format": "email"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the administrator."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "photoUrl": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "name",
+        "role"
+      ]
+    },
+    "Bus": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Bus",
+      "type": "object",
+      "description": "Represents a bus in the system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Bus entity."
+        },
+        "busNumber": {
+          "type": "string",
+          "description": "The bus number or identifier."
+        },
+        "driverId": {
+          "type": "string",
+          "description": "Reference to the Driver entity. (Relationship: Driver 1:1 Bus)"
+        },
+        "routeId": {
+          "type": "string",
+          "description": "Reference to the Route entity. (Relationship: Route 1:1 Bus)"
+        }
+      },
+      "required": [
+        "id",
+        "busNumber",
+        "driverId",
+        "routeId"
+      ]
+    },
+    "Route": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Route",
+      "type": "object",
+      "description": "Represents a bus route.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Route entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name or description of the route."
+        },
+        "stopIds": {
+          "type": "array",
+          "description": "References to Stops. (Relationship: Route 1:N Stop)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "Stop": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Stop",
+      "type": "object",
+      "description": "Represents a bus stop.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Stop entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the bus stop."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Latitude coordinate of the bus stop."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Longitude coordinate of the bus stop."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "latitude",
+        "longitude"
+      ]
+    },
+    "BusLocation": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "BusLocation",
+      "type": "object",
+      "description": "Represents the location of a bus at a specific time.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the BusLocation entity."
+        },
+        "busId": {
+          "type": "string",
+          "description": "Reference to the Bus entity. (Relationship: Bus 1:N BusLocation)"
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Latitude coordinate of the bus."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Longitude coordinate of the bus."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of when the location was recorded.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "busId",
+        "latitude",
+        "longitude",
+        "timestamp"
+      ]
+    },
+    "Alert": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Alert",
+      "type": "object",
+      "description": "Represents an alert message sent by a driver.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Alert entity."
+        },
+        "driverId": {
+          "type": "string",
+          "description": "Reference to the Driver entity who sent the alert. (Relationship: Driver 1:N Alert)"
+        },
+        "message": {
+          "type": "string",
+          "description": "The alert message content."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of when the alert was sent.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "driverId",
+        "message",
+        "timestamp"
+      ]
+    },
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a student or driver user profile.",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Unique identifier for the user, matches Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the user."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "driver"]
+        },
+        "photoUrl": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "name",
+        "role"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "/roles_admin/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/Admin"
+      },
+      "description": "Collection to store administrator users. Document existence signifies admin status."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Collection to store student and driver profiles. The document ID is the user's UID from Firebase Authentication."
+    },
+    "/registration_database/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Collection to store all user registration information. The document ID is the user's UID from Firebase Authentication."
+    },
+    "/buses/{busId}": {
+      "schema": {
+        "$ref": "#/entities/Bus"
+      },
+      "description": "Collection to store bus information."
+    },
+    "/buses/{busId}/locations/{locationId}": {
+      "schema": {
+        "$ref": "#/entities/BusLocation"
+      },
+      "description": "Subcollection to store bus location data, associated with a specific bus."
+    },
+    "/routes/{routeId}": {
+      "schema": {
+        "$ref": "#/entities/Route"
+      },
+      "description": "Collection to store route information."
+    },
+    "/routes/{routeId}/stops/{stopId}": {
+      "schema": {
+        "$ref": "#/entities/Stop"
+      },
+      "description": "Subcollection to store stop data associated with a specific route."
+    },
+    "/alerts/{alertId}": {
+      "schema": {
+        "$ref": "#/entities/Alert"
+      },
+      "description": "Collection to store alerts created by drivers."
+    }
+  }
+}
